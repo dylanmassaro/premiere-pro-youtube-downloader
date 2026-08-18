@@ -201,6 +201,11 @@ export function SettingsModal({
                 onChange={(event) => setDraft((current) => ({ ...current, defaultImportToPremiere: event.target.checked }))}
                 label={t('settings.autoImportPremiere')}
               />
+              <Checkbox
+                checked={draft.premiereInsertIntoTimeline}
+                onChange={(event) => setDraft((current) => ({ ...current, premiereInsertIntoTimeline: event.target.checked }))}
+                label={t('settings.insertIntoTimeline')}
+              />
             </div>
             <div className="rounded-3xl border border-white/10 bg-white/4 p-4">
               <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-white">

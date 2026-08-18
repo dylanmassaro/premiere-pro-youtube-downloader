@@ -146,6 +146,7 @@ const en = {
     askDownloadPath: 'Ask download path each time',
     askAudioPath: 'Ask audio path each time',
     autoImportPremiere: 'Auto-import when Premiere is ready',
+    insertIntoTimeline: 'Insert imported clips into the timeline at the playhead',
     appsBrowser: 'Apps & browser',
     premierePro: 'Premiere Pro',
     checkingPremiere: 'Checking Premiere setup...',

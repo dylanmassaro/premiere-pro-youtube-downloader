@@ -21,10 +21,16 @@ download_if_missing() {
   fi
 }
 
-# yt-dlp standalone binary
+# yt-dlp standalone binary — nightly builds carry the current YouTube fixes;
+# the stable python-zip build gets 403s from YouTube within weeks of release
 YT_DLP_DEST="$BINARIES_DIR/yt-dlp-$TARGET_TRIPLE"
 if [ ! -f "$YT_DLP_DEST" ] || [ ! -s "$YT_DLP_DEST" ]; then
-  download_if_missing "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp" "$YT_DLP_DEST"
+  case "$TARGET_TRIPLE" in
+    *apple-darwin*) YT_DLP_ASSET="yt-dlp_macos" ;;
+    *windows*) YT_DLP_ASSET="yt-dlp.exe" ;;
+    *) YT_DLP_ASSET="yt-dlp" ;;
+  esac
+  download_if_missing "https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/latest/download/$YT_DLP_ASSET" "$YT_DLP_DEST"
   chmod +x "$YT_DLP_DEST"
 fi
 
@@ -32,11 +38,8 @@ fi
 FFMPEG_DEST="$BINARIES_DIR/ffmpeg-$TARGET_TRIPLE"
 if [ ! -f "$FFMPEG_DEST" ] || [ ! -s "$FFMPEG_DEST" ]; then
   OS_ARCH="${TARGET_TRIPLE%%-*}"
-  if [ "$OS_ARCH" = "aarch64" ] || [ "$OS_ARCH" = "arm64" ]; then
-    FFMPEG_URL="https://evermeet.cx/ffmpeg/ffmpeg/FFmpeg.7z"
-  else
-    FFMPEG_URL="https://evermeet.cx/ffmpeg/ffmpeg/FFmpeg.7z"
-  fi
+  # evermeet.cx moved direct downloads behind the getrelease endpoint
+  FFMPEG_URL="https://evermeet.cx/ffmpeg/getrelease/ffmpeg/7z"
 
   TEMP_DIR="$(mktemp -d)"
   FFMPEG_7Z="$TEMP_DIR/ffmpeg.7z"

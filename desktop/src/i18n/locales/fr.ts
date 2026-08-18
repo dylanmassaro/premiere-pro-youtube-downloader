@@ -137,6 +137,7 @@ const fr: Translations = {
     askDownloadPath: 'Demander le dossier à chaque fois',
     askAudioPath: 'Demander le dossier audio à chaque fois',
     autoImportPremiere: 'Import auto quand Premiere est prêt',
+    insertIntoTimeline: 'Insérer les clips importés dans la timeline à la tête de lecture',
     appsBrowser: 'Apps & navigateur',
     premierePro: 'Premiere Pro',
     checkingPremiere: 'Vérification de Premiere…',

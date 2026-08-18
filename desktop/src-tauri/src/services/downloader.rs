@@ -285,6 +285,7 @@ async fn run_download(
                 format_clip_time(clip_in),
                 format_clip_time(clip_out)
             ));
+            args.push("--force-keyframes-at-cuts".to_string());
         }
     }
 
@@ -552,7 +553,10 @@ pub async fn process_download(
             Some("Adding to Premiere".to_string()),
             true,
         );
-        if let Err(error) = premiere::import_to_premiere(&state, &final_path).await {
+        if let Err(error) =
+            premiere::import_to_premiere(&state, &final_path, settings.premiere_insert_into_timeline)
+                .await
+        {
             tracing::warn!(
                 request_id = %request_id,
                 output = %final_path.display(),

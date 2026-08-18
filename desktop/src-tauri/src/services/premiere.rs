@@ -313,7 +313,47 @@ pub async fn resolve_project_output_dir(state: &AppState) -> Result<PathBuf, Pro
     Ok(PathBuf::from(folder))
 }
 
-pub async fn import_to_premiere(state: &AppState, path: &Path) -> Result<(), String> {
+fn build_import_script(path: &Path, insert_into_timeline: bool) -> String {
+    let base_import = format!(
+        "var filePath = \"{}\"; if (!app.project) {{ return \"NO_PROJECT\"; }} app.project.importFiles([filePath], true, app.project.rootItem, false); app.sourceMonitor.openFilePath(filePath);",
+        quote_for_extendscript(path)
+    );
+
+    if !insert_into_timeline {
+        return format!("(function() {{ {} return \"OK\"; }})();", base_import);
+    }
+
+    format!(
+        "(function() {{ {} \
+        var seq = app.project.activeSequence; \
+        if (!seq) {{ return \"NO_SEQUENCE\"; }} \
+        var norm = function(p) {{ return p ? p.replace(/\\\\/g, \"/\").toLowerCase() : \"\"; }}; \
+        var target = norm(filePath); \
+        var kids = app.project.rootItem.children; \
+        var item = null; \
+        for (var i = kids.numItems - 1; i >= 0; i--) {{ \
+            var c = kids[i]; \
+            if (c && c.getMediaPath && norm(c.getMediaPath()) === target) {{ item = c; break; }} \
+        }} \
+        if (!item) {{ return \"NOT_FOUND\"; }} \
+        var track = null; \
+        for (var t = 0; t < seq.videoTracks.numTracks; t++) {{ \
+            var candidate = seq.videoTracks[t]; \
+            if (!candidate.isLocked || !candidate.isLocked()) {{ track = candidate; break; }} \
+        }} \
+        if (!track) {{ return \"NO_TRACK\"; }} \
+        var playhead = seq.getPlayerPosition(); \
+        track.insertClip(item, playhead.seconds); \
+        return \"OK_TIMELINE\"; }})();",
+        base_import
+    )
+}
+
+pub async fn import_to_premiere(
+    state: &AppState,
+    path: &Path,
+    insert_into_timeline: bool,
+) -> Result<(), String> {
     if !path.exists() {
         return Err(format!("Output file does not exist: {}", path.display()));
     }
@@ -322,21 +362,21 @@ pub async fn import_to_premiere(state: &AppState, path: &Path) -> Result<(), Str
         return Ok(());
     }
 
-    let script = format!(
-        "(function() {{ var filePath = \"{}\"; if (!app.project) {{ return \"NO_PROJECT\"; }} app.project.importFiles([filePath], true, app.project.rootItem, false); app.sourceMonitor.openFilePath(filePath); return \"OK\"; }})();",
-        quote_for_extendscript(path)
-    );
+    let script = build_import_script(path, insert_into_timeline);
 
     let result = eval_in_premiere(state, &script).await?;
-    if result.trim() == "OK" {
-        return Ok(());
+    match result.trim() {
+        "OK" | "OK_TIMELINE" => Ok(()),
+        "NO_PROJECT" => Err("Open a Premiere project before adding downloads to it".to_string()),
+        partial @ ("NO_SEQUENCE" | "NOT_FOUND" | "NO_TRACK") => {
+            tracing::warn!(
+                reason = partial,
+                "Imported into the project bin, but timeline insertion was skipped"
+            );
+            Ok(())
+        }
+        _ => Err("Premiere could not add the file to the current project".to_string()),
     }
-
-    if result.trim() == "NO_PROJECT" {
-        return Err("Open a Premiere project before adding downloads to it".to_string());
-    }
-
-    Err("Premiere could not add the file to the current project".to_string())
 }
 
 pub async fn reveal_file(path: &Path) -> Result<(), String> {
@@ -380,6 +420,24 @@ pub async fn reveal_file(path: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn import_script_without_timeline_insertion_only_imports() {
+        let script = build_import_script(Path::new("/tmp/clip.mp4"), false);
+        assert!(script.contains("importFiles"));
+        assert!(!script.contains("insertClip"));
+        assert!(script.contains("return \"OK\";"));
+    }
+
+    #[test]
+    fn import_script_with_timeline_insertion_targets_playhead() {
+        let script = build_import_script(Path::new("/tmp/clip.mp4"), true);
+        assert!(script.contains("importFiles"));
+        assert!(script.contains("getPlayerPosition"));
+        assert!(script.contains("insertClip"));
+        assert!(script.contains("NO_SEQUENCE"));
+        assert!(script.contains("NO_TRACK"));
+    }
 
     #[test]
     fn project_folder_is_derived_from_saved_project_path() {

@@ -44,6 +44,7 @@ export interface DesktopSettings {
   askDownloadPathEachTime: boolean;
   videoOnly: boolean;
   defaultImportToPremiere: boolean;
+  premiereInsertIntoTimeline: boolean;
   ffmpegPresets: FFmpegPreset[];
   theme: 'dark' | 'light';
   language: 'en' | 'fr';
@@ -73,6 +74,7 @@ export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
   askDownloadPathEachTime: false,
   videoOnly: false,
   defaultImportToPremiere: false,
+  premiereInsertIntoTimeline: false,
   ffmpegPresets: [],
   theme: 'dark',
   language: 'en',
